@@ -1,7 +1,7 @@
 use bevy::prelude::*;
 use bevy::sprite::Anchor;
 use bevy::window::WindowResolution;
-use bevy_egui::{egui, EguiContexts, EguiPlugin};
+use bevy_egui::{egui, EguiContexts, EguiPlugin, EguiPrimaryContextPass};
 use rand::seq::SliceRandom;
 use std::cmp::min;
 use std::thread;
@@ -9,7 +9,7 @@ use std::time::Duration;
 use std::vec;
 use Algorithm::*;
 
-const DEFAULT_SCREEN_RESOLUTION: (f32, f32) = (1200., 800.);
+const DEFAULT_SCREEN_RESOLUTION: (u32, u32) = (1200, 800);
 
 fn main() {
     App::new()
@@ -24,8 +24,8 @@ fn main() {
             }),
             ..default()
         }))
-        .add_plugins(EguiPlugin)
-        .add_systems(Update, settings_widget)
+        .add_plugins(EguiPlugin::default())
+        .add_systems(EguiPrimaryContextPass, settings_widget)
         .add_systems(Startup, setup)
         .add_systems(Update, render_list)
         .add_systems(Update, speed_controller)
@@ -141,15 +141,15 @@ fn settings_widget(
     mut paused: ResMut<Paused>,
     mut sort: ResMut<Sort>,
     mut sound: ResMut<Sound>,
-) {
-    egui::Window::new("Controller").show(contexts.ctx_mut(), |ui| {
+) -> Result {
+    egui::Window::new("Controller").show(contexts.ctx_mut()?, |ui| {
         if !sorting.0 {
             ui.add(egui::Slider::new(&mut n.0, 1..=1000).text("Number of items"));
             if n.0 as usize != v.0.len() {
                 v.0 = (1..=n.0).collect();
             }
             if ui.button("Shuffle").clicked() {
-                v.0.shuffle(&mut rand::thread_rng());
+                v.0.shuffle(&mut rand::rng());
             }
         }
         ui.checkbox(&mut sound.0, "Sound");
@@ -243,6 +243,7 @@ fn settings_widget(
             });
         }
     });
+    Ok(())
 }
 
 fn speed_controller(
@@ -275,18 +276,16 @@ fn insertion_sort(
     mut pitch_assets: ResMut<Assets<Pitch>>,
     mut frequency: ResMut<PitchFrequency>,
     mut commands: Commands,
-    sound: Res<Sound>, //comment out to run insertion test
+    sound: Res<Sound>,
 ) {
     if sort.0 && selected.0 == Algorithm::Insertion {
         if operations.0 != 0 && sound.0 {
-            //comment out to run insertion test
-            frequency.0 = 200. + 1500.0 * step.0 .1.pow(3) as f32 / v.0.len().pow(3) as f32; //comment out to run insertion test
-            commands.spawn(PitchBundle {
-                //comment out to run insertion test
-                source: pitch_assets.add(Pitch::new(frequency.0, Duration::from_millis(50))), //comment out to run insertion test
-                settings: PlaybackSettings::DESPAWN, //comment out to run insertion test
-            }); //comment out to run insertion test
-        } //comment out to run insertion test
+            frequency.0 = 200. + 1500.0 * step.0 .1.pow(3) as f32 / v.0.len().pow(3) as f32;
+            commands.spawn((
+                AudioPlayer(pitch_assets.add(Pitch::new(frequency.0, Duration::from_millis(50)))),
+                PlaybackSettings::DESPAWN,
+            ));
+        }
         for _ in 0..operations.0 {
             let v = &mut v.0;
             if step.0 .0 >= v.len() {
@@ -319,19 +318,16 @@ fn selection_sort(
     mut end_step: ResMut<AnimationStep>,
     mut frequency: ResMut<PitchFrequency>,
     mut commands: Commands,
-    sound: Res<Sound>, //comment out to run selection test
+    sound: Res<Sound>,
 ) {
     if sort.0 && selected.0 == Algorithm::Selection {
-        //comment out to run selection test
         if operations.0 != 0 && sound.0 {
-            //comment out to run selection test
-            frequency.0 = 200. + 1500.0 * step.0 .1.pow(3) as f32 / v.0.len().pow(3) as f32; //comment out to run selection test
-            commands.spawn(PitchBundle {
-                //comment out to run selection test
-                source: pitch_assets.add(Pitch::new(frequency.0, Duration::from_millis(50))), //comment out to run selection test
-                settings: PlaybackSettings::DESPAWN, //comment out to run selection test
-            }); //comment out to run selection test
-        } //comment out to run selection test
+            frequency.0 = 200. + 1500.0 * step.0 .1.pow(3) as f32 / v.0.len().pow(3) as f32;
+            commands.spawn((
+                AudioPlayer(pitch_assets.add(Pitch::new(frequency.0, Duration::from_millis(50)))),
+                PlaybackSettings::DESPAWN,
+            ));
+        }
         for _ in 0..operations.0 {
             let v = &mut v.0;
             if step.0 .0 >= v.len() {
@@ -372,23 +368,20 @@ fn merge_sort(
     mut pitch_assets: ResMut<Assets<Pitch>>,
     mut frequency: ResMut<PitchFrequency>,
     mut commands: Commands,
-    sound: Res<Sound>, //comment out to run merge test
+    sound: Res<Sound>,
 ) {
     if sort.0 && selected.0 == Algorithm::Merge {
-        //comment out to run merge test
-        let left = step.0 .0 * step.0 .1 * 2; //comment out to run merge test
-        let i1 = step.0 .2; //comment out to run merge test
-        let i2 = step.0 .3; //comment out to run merge test
-        let i = left + i1 + i2; //comment out to run merge test
+        let left = step.0 .0 * step.0 .1 * 2;
+        let i1 = step.0 .2;
+        let i2 = step.0 .3;
+        let i = left + i1 + i2;
         if operations.0 != 0 && sound.0 {
-            //comment out to run merge test
-            frequency.0 = 200. + 1500.0 * i.pow(3) as f32 / v.0.len().pow(3) as f32; //comment out to run merge test
-            commands.spawn(PitchBundle {
-                //comment out to run merge test
-                source: pitch_assets.add(Pitch::new(frequency.0, Duration::from_millis(50))), //comment out to run merge test
-                settings: PlaybackSettings::DESPAWN, //comment out to run merge test
-            }); //comment out to run merge test
-        } //comment out to run merge test
+            frequency.0 = 200. + 1500.0 * i.pow(3) as f32 / v.0.len().pow(3) as f32;
+            commands.spawn((
+                AudioPlayer(pitch_assets.add(Pitch::new(frequency.0, Duration::from_millis(50)))),
+                PlaybackSettings::DESPAWN,
+            ));
+        }
         let mut operation = 0;
         while operation < operations.0 {
             operation += 1;
@@ -483,10 +476,12 @@ fn schrödinger_sort(
         if observed.0 {
             if operations.0 != 0 && sound.0 {
                 frequency.0 = 200. + 1500.0 * v.0[0].pow(3) as f32 / v.0.len().pow(3) as f32;
-                commands.spawn(PitchBundle {
-                    source: pitch_assets.add(Pitch::new(frequency.0, Duration::from_millis(50))),
-                    settings: PlaybackSettings::DESPAWN,
-                });
+                commands.spawn((
+                    AudioPlayer(
+                        pitch_assets.add(Pitch::new(frequency.0, Duration::from_millis(50))),
+                    ),
+                    PlaybackSettings::DESPAWN,
+                ));
             }
         }
         for _ in 0..operations.0 {
@@ -504,7 +499,7 @@ fn schrödinger_sort(
                     break;
                 }
             } else {
-                v.0.shuffle(&mut rand::thread_rng());
+                v.0.shuffle(&mut rand::rng());
             }
         }
         sort.0 = false;
@@ -526,10 +521,10 @@ fn end_animation(
     if sort.0 && selected.0 == Algorithm::Validation {
         if sound.0 {
             frequency.0 = 200. + 1500.0 * step.0 .0.pow(3) as f32 / v.0.len().pow(3) as f32;
-            commands.spawn(PitchBundle {
-                source: pitch_assets.add(Pitch::new(frequency.0, Duration::from_millis(50))),
-                settings: PlaybackSettings::DESPAWN,
-            });
+            commands.spawn((
+                AudioPlayer(pitch_assets.add(Pitch::new(frequency.0, Duration::from_millis(50)))),
+                PlaybackSettings::DESPAWN,
+            ));
         }
         for _ in 0..operations.0 {
             if step.0 .0 == 0 {
@@ -553,7 +548,7 @@ fn end_animation(
 }
 
 fn setup(mut commands: Commands) {
-    commands.spawn(Camera2dBundle::default());
+    commands.spawn(Camera2d);
     commands.insert_resource(PitchFrequency(1000.0));
 }
 
@@ -570,10 +565,12 @@ fn render_list(
     ongoing: Res<SortingOngoing>,
     observed: Res<Observed>,
 ) {
-    sprites.for_each(|entity| {
+    for entity in &sprites {
         commands.entity(entity).despawn();
-    });
-    let window = windows.single();
+    }
+    let Ok(window) = windows.single() else {
+        return;
+    };
     let (window_width, window_height) = (window.width(), window.height());
 
     let len = v.0.len() as f32;
@@ -584,24 +581,24 @@ fn render_list(
             match selected.0 {
                 Algorithm::Insertion => {
                     if i as usize == insertion_step.0 .1 {
-                        color = Color::RED;
+                        color = Color::srgb(1., 0., 0.);
                     } else if i as usize <= insertion_step.0 .0 {
-                        color = Color::GREEN;
+                        color = Color::srgb(0., 1., 0.);
                     }
                 }
                 Algorithm::Selection => {
                     if (i as usize) < selection_step.0 .0 {
-                        color = Color::GREEN;
+                        color = Color::srgb(0., 1., 0.);
                     } else if i as usize == selection_step.0 .1 {
-                        color = Color::RED;
+                        color = Color::srgb(1., 0., 0.);
                     } else if i as usize == selection_step.0 .2 {
-                        color = Color::BLUE;
+                        color = Color::srgb(0., 0., 1.);
                     }
                 }
                 Algorithm::Merge => {
                     let left = merge_step.0 .0 * merge_step.0 .1 * 2;
                     if i >= left && i < left + merge_step.0 .2 + merge_step.0 .3 {
-                        color = Color::GREEN;
+                        color = Color::srgb(0., 1., 0.);
                     }
                 }
                 Algorithm::Schrödinger => {
@@ -611,60 +608,65 @@ fn render_list(
                 }
                 Algorithm::Validation => {
                     if i <= end_step.0 .0 {
-                        color = Color::GREEN;
+                        color = Color::srgb(0., 1., 0.);
                     }
                 }
             }
         }
-        commands.spawn(SpriteBundle {
-            sprite: Sprite {
-                color: color,
+        commands.spawn((
+            Sprite {
+                color,
                 custom_size: Some(Vec2::new(
                     0.9 * window_width / len,
                     (window_height - 200.) * *n as f32 / len,
                 )),
-                anchor: Anchor::BottomLeft,
                 ..default()
             },
-            transform: Transform::from_translation(Vec3::new(
+            Anchor::BOTTOM_LEFT,
+            Transform::from_translation(Vec3::new(
                 -window_width / 2. + i as f32 * window_width / len + 0.05 * window_width / len,
                 -window_height / 2.,
                 0.,
             )),
-            ..default()
-        });
+        ));
     }
 }
-//IMPORTANT
-//to run these tests, it is unfortunately a requirement to comment out all the sound from all the algorithms as bevy wont create an event loop outside of the main thread
-//all the lines that need to be commented out are marked by comments
+// resources the sort systems need for their (disabled) sound output
+#[cfg(test)]
+fn insert_sound_resources(app: &mut App) {
+    app.init_resource::<Assets<Pitch>>();
+    app.insert_resource(PitchFrequency(1000.0));
+    app.insert_resource(Sound(false));
+    app.insert_resource(AnimationStep((0, 0, Insertion)));
+}
+
 #[test]
 fn insertion_sort_test() {
     //checking if insertion sort is correct for one random vec for each len 1-1000
-    use rand::{thread_rng, Rng};
+    use rand::RngExt;
     let mut app = App::new();
+    insert_sound_resources(&mut app);
     app.add_systems(Update, insertion_sort);
     app.insert_resource(SelectedAlgorithm(Insertion));
     app.insert_resource(Operations(u32::MAX));
     app.insert_resource(InsertionStep((0, 0)));
     app.insert_resource(Sort(true));
     app.insert_resource(List((0..=100).collect()));
-    app.insert_resource(AnimationStep((0, 0, Insertion)));
 
     for len in 1..=1000 {
-        let mut step = app.world.resource_mut::<InsertionStep>();
+        let mut step = app.world_mut().resource_mut::<InsertionStep>();
         step.0 = (0, 0);
-        let mut sort = app.world.resource_mut::<Sort>();
+        let mut sort = app.world_mut().resource_mut::<Sort>();
         sort.0 = true;
-        let mut selected = app.world.resource_mut::<SelectedAlgorithm>();
+        let mut selected = app.world_mut().resource_mut::<SelectedAlgorithm>();
         selected.0 = Insertion;
-        let mut v = app.world.resource_mut::<List>();
-        let random_vec: Vec<i32> = (0..len).map(|_| thread_rng().gen::<i32>()).collect();
+        let mut v = app.world_mut().resource_mut::<List>();
+        let random_vec: Vec<i32> = (0..len).map(|_| rand::rng().random::<i32>()).collect();
         v.0 = random_vec;
 
         app.update();
 
-        let v = app.world.resource::<List>();
+        let v = app.world().resource::<List>();
         let mut sorted = true;
         for i in 1..v.0.len() {
             if v.0[i - 1] > v.0[i] {
@@ -672,15 +674,16 @@ fn insertion_sort_test() {
             }
         }
         assert_eq!(sorted, true);
-        assert_eq!(app.world.resource::<Sort>().0, false);
+        assert_eq!(app.world().resource::<Sort>().0, false);
     }
 }
 
 #[test]
 fn selection_sort_test() {
     //checking if selection sort is correct for one random vec for each len 1-1000
-    use rand::{thread_rng, Rng};
+    use rand::RngExt;
     let mut app = App::new();
+    insert_sound_resources(&mut app);
 
     app.add_systems(Update, selection_sort);
     app.insert_resource(SelectedAlgorithm(Selection));
@@ -691,19 +694,19 @@ fn selection_sort_test() {
     app.insert_resource(List((0..=100).collect()));
 
     for len in 1..=1000 {
-        let mut step = app.world.resource_mut::<SelectionStep>();
+        let mut step = app.world_mut().resource_mut::<SelectionStep>();
         step.0 = (0, 0, 0);
-        let mut sort = app.world.resource_mut::<Sort>();
+        let mut sort = app.world_mut().resource_mut::<Sort>();
         sort.0 = true;
-        let mut selected = app.world.resource_mut::<SelectedAlgorithm>();
+        let mut selected = app.world_mut().resource_mut::<SelectedAlgorithm>();
         selected.0 = Selection;
-        let mut v = app.world.resource_mut::<List>();
-        let random_vec: Vec<i32> = (0..len).map(|_| thread_rng().gen::<i32>()).collect();
+        let mut v = app.world_mut().resource_mut::<List>();
+        let random_vec: Vec<i32> = (0..len).map(|_| rand::rng().random::<i32>()).collect();
         v.0 = random_vec;
 
         app.update();
 
-        let v = app.world.resource::<List>();
+        let v = app.world().resource::<List>();
         let mut sorted = true;
         for i in 1..v.0.len() {
             if v.0[i - 1] > v.0[i] {
@@ -712,16 +715,17 @@ fn selection_sort_test() {
         }
 
         assert_eq!(sorted, true);
-        assert_eq!(app.world.resource::<Sort>().0, false);
-        assert_eq!(app.world.resource::<SortingOngoing>().0, false);
+        assert_eq!(app.world().resource::<Sort>().0, false);
+        assert_eq!(app.world().resource::<SortingOngoing>().0, false);
     }
 }
 
 #[test]
 fn merge_sort_test() {
     //checking if merge sort is correct for one random vec for each len 1-1000
-    use rand::{thread_rng, Rng};
+    use rand::RngExt;
     let mut app = App::new();
+    insert_sound_resources(&mut app);
 
     app.add_systems(Update, merge_sort);
     app.insert_resource(SelectedAlgorithm(Merge));
@@ -732,19 +736,19 @@ fn merge_sort_test() {
     app.insert_resource(List((0..=100).collect()));
 
     for len in 1..=1000 {
-        let mut step = app.world.resource_mut::<MergeStep>();
+        let mut step = app.world_mut().resource_mut::<MergeStep>();
         step.0 = (1, 0, 0, 0, vec![], vec![]);
-        let mut sort = app.world.resource_mut::<Sort>();
+        let mut sort = app.world_mut().resource_mut::<Sort>();
         sort.0 = true;
-        let mut selected = app.world.resource_mut::<SelectedAlgorithm>();
+        let mut selected = app.world_mut().resource_mut::<SelectedAlgorithm>();
         selected.0 = Merge;
-        let mut v = app.world.resource_mut::<List>();
-        let random_vec: Vec<i32> = (0..len).map(|_| thread_rng().gen::<i32>()).collect();
+        let mut v = app.world_mut().resource_mut::<List>();
+        let random_vec: Vec<i32> = (0..len).map(|_| rand::rng().random::<i32>()).collect();
         v.0 = random_vec;
 
         app.update();
 
-        let v = app.world.resource::<List>();
+        let v = app.world().resource::<List>();
 
         let mut sorted = true;
         for i in 1..v.0.len() {
@@ -754,7 +758,7 @@ fn merge_sort_test() {
         }
 
         assert_eq!(sorted, true);
-        assert_eq!(app.world.resource::<Sort>().0, false);
-        assert_eq!(app.world.resource::<SortingOngoing>().0, false);
+        assert_eq!(app.world().resource::<Sort>().0, false);
+        assert_eq!(app.world().resource::<SortingOngoing>().0, false);
     }
 }
